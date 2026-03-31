@@ -1,0 +1,64 @@
+.import-steps-from-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-4);
+  min-width: 0;
+}
+
+.import-steps-from-list__hint {
+  margin: 0;
+  line-height: 1.5;
+  font-size: 13px;
+  color: var(--text-subtle);
+  width: 100%;
+  max-width: 100%;
+  box-sizing: border-box;
+}
+
+.import-steps-from-list__code {
+  font-size: 0.9em;
+  padding: 1px 6px;
+  background: var(--bg-hover);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-xs);
+  color: var(--text-main);
+}
+
+.import-steps-from-list__label {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--text-subtle);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.import-steps-from-list__textarea {
+  width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+  min-height: 220px;
+  height: min(40vh, 320px);
+  max-height: 360px;
+  resize: vertical;
+  padding: 10px 12px;
+  font-family: inherit;
+  font-size: 14px;
+  line-height: 1.45;
+  border: 1px solid var(--border);
+  background: var(--bg-input);
+  color: var(--text-main);
+  border-radius: var(--radius-xs);
+}
+
+.import-steps-from-list__textarea:focus {
+  outline: none;
+  border-color: var(--border-focus);
+  box-shadow: inset 2px 0 0 0 var(--border-focus);
+}
+
+.import-steps-from-list__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s-3);
+  justify-content: flex-end;
+}

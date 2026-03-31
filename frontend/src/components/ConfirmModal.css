@@ -1,0 +1,73 @@
+.confirm-modal-overlay {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 100vw;
+  height: 100vh;
+  background-color: var(--overlay-scrim);
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  z-index: 1100;
+  padding: var(--s-4);
+  box-sizing: border-box;
+}
+
+.confirm-modal {
+  background-color: var(--bg-card);
+  border-radius: var(--radius-xs);
+  width: 100%;
+  max-width: min(440px, calc(100vw - 32px));
+  box-shadow: var(--shadow-modal);
+  display: flex;
+  flex-direction: column;
+  border: 1px solid var(--border);
+}
+
+.confirm-modal__header {
+  height: 56px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 var(--s-5);
+  border-bottom: 1px solid var(--border);
+  flex-shrink: 0;
+}
+
+.confirm-modal__title {
+  font-size: 11px;
+  text-transform: uppercase;
+  font-weight: 700;
+  letter-spacing: 0.5px;
+  color: var(--text-main);
+  margin: 0;
+}
+
+.confirm-modal__close {
+  background: none;
+  border: none;
+  cursor: pointer;
+  color: var(--text-subtle);
+  display: flex;
+  align-items: center;
+  padding: 4px;
+}
+
+.confirm-modal__close:hover {
+  color: var(--text-main);
+}
+
+.confirm-modal__body {
+  padding: var(--s-5);
+  font-size: 14px;
+  line-height: 1.5;
+  color: var(--text-main);
+}
+
+.confirm-modal__footer {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--s-3);
+  padding: 0 var(--s-5) var(--s-5);
+  flex-shrink: 0;
+}

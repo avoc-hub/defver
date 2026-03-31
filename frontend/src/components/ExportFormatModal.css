@@ -1,0 +1,76 @@
+.export-modal__intro {
+  margin: 0 0 var(--s-4);
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--text-subtle);
+}
+
+.export-modal__options {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-bottom: var(--s-5);
+}
+
+.export-modal__option {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 14px 14px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-xs);
+  background: var(--bg-main);
+  cursor: pointer;
+  text-align: left;
+  font-family: inherit;
+  transition: border-color 0.15s ease, background 0.15s ease;
+}
+
+.export-modal__option:hover {
+  background: var(--bg-hover);
+  border-color: var(--text-subtle);
+}
+
+.export-modal__option--active {
+  border-color: var(--text-main);
+  background: var(--bg-hover);
+  box-shadow: inset 0 0 0 1px var(--text-main);
+}
+
+.export-modal__option input {
+  margin-top: 3px;
+  accent-color: var(--gray-l-5);
+}
+
+html[data-theme='dark'] .export-modal__option input {
+  accent-color: #e8e8e8;
+}
+
+.export-modal__option-body {
+  flex: 1;
+  min-width: 0;
+}
+
+.export-modal__option-title {
+  display: block;
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--text-main);
+  letter-spacing: 0.02em;
+}
+
+.export-modal__option-desc {
+  display: block;
+  margin-top: 4px;
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--text-subtle);
+  line-height: 1.4;
+}
+
+.export-modal__footer {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--s-3);
+  flex-wrap: wrap;
+}

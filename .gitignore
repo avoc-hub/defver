@@ -1,0 +1,56 @@
+# Dependencias
+node_modules/
+
+# Salida de build (Vite, etc.)
+dist/
+dist-ssr/
+build/
+*.tsbuildinfo
+
+# Variables de entorno (no subir secretos)
+.env
+.env.local
+.env.*.local
+!.env.example
+
+# Base de datos local NeDB (datos de usuario)
+backend/data/*.db
+
+# Registros
+logs/
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+lerna-debug.log*
+
+# Sistema operativo
+.DS_Store
+Thumbs.db
+Desktop.ini
+
+# Editores / IDE
+.idea/
+.vscode/*
+!.vscode/extensions.json
+*.suo
+*.ntvs*
+*.njsproj
+*.sln
+*.sw?
+*.swp
+*.swo
+
+# Tests / cobertura
+coverage/
+.nyc_output/
+
+# Vite / herramientas
+*.local
+
+# Otros
+.cache/
+
+# Herramientas locales del editor
+.agents/
