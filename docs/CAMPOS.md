@@ -15,7 +15,6 @@ Referencia alineada con la validación del servidor (`backend/caseValidation.js`
 | `canal` | Canal (web, app, etc.) | Obligatorio al crear; máx. 200 |
 | `estado` | Estado funcional del caso | Obligatorio al crear; máx. 200; presets en configuración |
 | `estadoColor` | Color hex asociado al estado | `#RRGGBB`; por defecto `#9E9E9E` si falta |
-| `status` | Estado de **revisión** | Solo se acepta `Draft` en validación; máx. 64 |
 | `device` | Dispositivo | Objeto `{ used, brand, model }` cadenas máx. 200 cada una |
 | `testData` | Datos de prueba libres | Texto; máx. 100000 caracteres |
 | `testSteps` | Pasos del caso | Array; máx. **200** pasos por caso |

@@ -224,7 +224,6 @@ export default function UseCaseForm() {
   const [estadoColor, setEstadoColor] = useState(DEFAULT_ESTADO_COLOR);
   const [testSteps, setTestSteps] = useState([]);
   const [selectedStepId, setSelectedStepId] = useState(null);
-  const [status, setStatus] = useState('Draft');
 
   const [activePanel, setActivePanel] = useState(1);
   const [previewSrc, setPreviewSrc] = useState(null);
@@ -343,7 +342,6 @@ export default function UseCaseForm() {
             })
             : []
         );
-        setStatus(c.status || 'Draft');
         setSelectedFolder(c.folderId || '');
       })
       .catch(console.error);
@@ -411,8 +409,7 @@ export default function UseCaseForm() {
       entorno: entorno.trim(),
       canal: canal.trim(),
       estado: estado.trim(),
-      estadoColor: isHexColor(estadoColor) ? estadoColor.trim() : DEFAULT_ESTADO_COLOR,
-      status: status || 'Draft'
+      estadoColor: isHexColor(estadoColor) ? estadoColor.trim() : DEFAULT_ESTADO_COLOR
     };
 
     if (selectedFolder) payload.folderId = selectedFolder;

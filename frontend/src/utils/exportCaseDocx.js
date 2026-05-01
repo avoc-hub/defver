@@ -7,15 +7,18 @@ import {
   ImageRun,
   AlignmentType
 } from 'docx';
+import Docxtemplater from 'docxtemplater';
+import PizZip from 'pizzip';
+import api from '../api';
 import { formatUploadCaption } from './exportFileNames';
 
 const DOC_FONT = 'Calibri';
 
 const IMAGE_OUTLINE = {
-  width: 19050,
+  width: 25400, // 2px exact approximately
   type: 'solidFill',
   solidFillType: 'rgb',
-  value: '141414'
+  value: '000000'
 };
 
 function dataUrlToImageParts(src) {
@@ -74,11 +77,9 @@ function metaParagraphs(caseDoc) {
 
   const pairs = [
     ['ID de caso', caseDoc?.caseId || '—'],
-    ['Título', caseDoc?.projectName || caseDoc?.title || '—'],
     ['Entorno', caseDoc?.entorno || '—'],
     ['Canal', caseDoc?.canal || '—'],
     ['Estado', caseDoc?.estado || '—'],
-    ['Revisión', caseDoc?.status || '—'],
     ['Dispositivo', deviceStr || '—'],
     ['Datos de prueba', caseDoc?.testData || '—']
   ];
@@ -118,11 +119,6 @@ async function imageBlocksForEntry(src, addedAt) {
   }
 
   if (!parts) {
-    out.push(
-      new Paragraph({
-        children: [new TextRun({ text: '(imagen no incluida)', italics: true, size: 20, font: DOC_FONT })]
-      })
-    );
     return out;
   }
 
@@ -156,6 +152,79 @@ async function imageBlocksForEntry(src, addedAt) {
 }
 
 export async function buildCaseDocxBlob(caseDoc) {
+  try {
+    const settingsRes = await api.get('/settings');
+    const settings = settingsRes.data;
+    if (settings && settings.useCustomDocxTemplate && settings.activeDocxTemplate) {
+      const templateRes = await api.get(`/template?name=${encodeURIComponent(settings.activeDocxTemplate)}`, { responseType: 'arraybuffer' });
+      const content = templateRes.data;
+      const zip = new PizZip(content);
+      
+      const ImageModule = (await import('docxtemplater-image-module-free')).default;
+      const imageModule = new ImageModule({
+        centered: false,
+        getImage: (tagValue) => {
+          const parts = dataUrlToImageParts(tagValue);
+          return parts ? parts.data : null;
+        },
+        getSize: async (img, tagValue) => {
+          const { width: nw, height: nh } = await getNaturalSizeFromDataUrl(tagValue);
+          const fitted = fitInsideBox(nw || 600, nh || 400, MAX_IMG_WIDTH, MAX_IMG_HEIGHT);
+          return [fitted.width, fitted.height];
+        }
+      });
+
+      const doc = new Docxtemplater(zip, {
+        paragraphLoop: true,
+        linebreaks: true,
+        modules: [imageModule],
+        nullGetter() { return ""; }
+      });
+      
+      const deviceStr = caseDoc?.device && typeof caseDoc.device === 'object'
+        ? [caseDoc.device.used, caseDoc.device.brand, caseDoc.device.model].filter(Boolean).join(' · ')
+        : '';
+        
+      const pasosData = [];
+      if (Array.isArray(caseDoc?.testSteps)) {
+        for (let i = 0; i < caseDoc.testSteps.length; i++) {
+          const st = caseDoc.testSteps[i];
+          const imgs = Array.isArray(st.images) ? st.images : [];
+          const stepImages = [];
+          for (const img of imgs) {
+            const src = typeof img === 'string' ? img : img?.src;
+            if (src && src.startsWith('data:')) {
+              stepImages.push({ imagen: src });
+            }
+          }
+          pasosData.push({
+            idx: i + 1,
+            titulo_paso: st.title || `Paso ${i + 1}`,
+            imagenes: stepImages
+          });
+        }
+      }
+
+      doc.render({
+        titulo: caseDoc?.projectName || caseDoc?.title || '—',
+        caseId: caseDoc?.caseId || '—',
+        entorno: caseDoc?.entorno || '—',
+        canal: caseDoc?.canal || '—',
+        estado: caseDoc?.estado || '—',
+        dispositivo: deviceStr || '—',
+        testData: caseDoc?.testData || '—',
+        pasos: pasosData
+      });
+      const blob = doc.getZip().generate({
+        type: 'blob',
+        mimeType: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+      });
+      return blob;
+    }
+  } catch (err) {
+    console.warn("No se pudo usar la plantilla personalizada, usando por defecto.", err);
+  }
+
   const title = caseDoc?.projectName || caseDoc?.title || 'Caso';
   const steps = Array.isArray(caseDoc?.testSteps) ? caseDoc.testSteps : [];
 
@@ -174,11 +243,7 @@ export async function buildCaseDocxBlob(caseDoc) {
   ];
 
   if (steps.length === 0) {
-    children.push(
-      new Paragraph({
-        children: [new TextRun({ text: 'Sin pasos definidos.', italics: true, size: 22, font: DOC_FONT, color: '525252' })]
-      })
-    );
+    // No steps defined - do nothing
   } else {
     for (let idx = 0; idx < steps.length; idx++) {
       const step = steps[idx];
@@ -191,11 +256,7 @@ export async function buildCaseDocxBlob(caseDoc) {
       );
       const images = Array.isArray(step?.images) ? step.images : [];
       if (images.length === 0) {
-        children.push(
-          new Paragraph({
-            children: [new TextRun({ text: 'Sin imágenes', italics: true, size: 20, font: DOC_FONT })]
-          })
-        );
+        // No images - do nothing
       } else {
         for (const img of images) {
           const src = typeof img === 'string' ? img : img?.src;
