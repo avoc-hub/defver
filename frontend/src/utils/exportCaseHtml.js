@@ -25,7 +25,6 @@ export function buildCaseHtmlString(caseDoc) {
     ['Entorno', caseDoc?.entorno],
     ['Canal', caseDoc?.canal],
     ['Estado', caseDoc?.estado],
-    ['Revisión', caseDoc?.status],
     ['Dispositivo', deviceStr],
     ['Datos de prueba', caseDoc?.testData]
   ];
@@ -54,13 +53,13 @@ export function buildCaseHtmlString(caseDoc) {
         return `<figure class="ev-fig">${capHtml}<div class="ev-fig-frame"><img src="${src}" alt="" loading="lazy" /></div></figure>`;
       })
       .join('');
-    const body = imgs || '<p class="ev-muted">Sin imágenes</p>';
+    const body = imgs || '';
     return `<div class="ev-step"><p class="ev-step-text">${stepTitle}</p>${body}</div>`;
   });
 
   const stepsSection =
     steps.length === 0
-      ? `<div class="ev-steps"><p class="ev-steps-label"><strong>Pasos del caso:</strong></p><p class="ev-muted">Sin pasos definidos.</p></div>`
+      ? `<div class="ev-steps"><p class="ev-steps-label"><strong>Pasos del caso:</strong></p></div>`
       : `<div class="ev-steps"><p class="ev-steps-label"><strong>Pasos del caso:</strong></p><div class="ev-steps-inner">${stepBlocks.join('\n')}</div></div>`;
 
   return `<!DOCTYPE html>

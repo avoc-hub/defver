@@ -6,6 +6,8 @@ const crypto = require('crypto');
 const helmet = require('helmet');
 const compression = require('compression');
 const rateLimit = require('express-rate-limit');
+const fs = require('fs');
+const path = require('path');
 const { foldersDb, casesDb, appSettingsDb } = require('./db');
 const { validateFolderName } = require('./folderValidation');
 const { buildCreatePayload, buildUpdatePayload, normalizeFolderColor, sanitizeImageEntry } = require('./caseValidation');
@@ -32,7 +34,9 @@ const DEFAULT_APP_SETTINGS = {
   marcaPresets: [],
   modeloPresets: [],
   stepTemplates: [],
-  estadoCustomColors: []
+  estadoCustomColors: [],
+  useCustomDocxTemplate: false,
+  activeDocxTemplate: ''
 };
 
 function mergeSettingsResponse(doc) {
@@ -49,7 +53,9 @@ function mergeSettingsResponse(doc) {
     marcaPresets: Array.isArray(d.marcaPresets) ? d.marcaPresets : [],
     modeloPresets: Array.isArray(d.modeloPresets) ? d.modeloPresets : [],
     stepTemplates: Array.isArray(d.stepTemplates) ? d.stepTemplates : [],
-    estadoCustomColors: Array.isArray(d.estadoCustomColors) ? d.estadoCustomColors : []
+    estadoCustomColors: Array.isArray(d.estadoCustomColors) ? d.estadoCustomColors : [],
+    useCustomDocxTemplate: Boolean(d.useCustomDocxTemplate),
+    activeDocxTemplate: typeof d.activeDocxTemplate === 'string' ? d.activeDocxTemplate : ''
   };
 }
 
@@ -61,6 +67,9 @@ async function getAppSettings() {
   }
   return doc;
 }
+
+const TEMPLATES_DIR = path.join(__dirname, 'data', 'docx');
+if (!fs.existsSync(TEMPLATES_DIR)) fs.mkdirSync(TEMPLATES_DIR, { recursive: true });
 
 dotenv.config();
 
@@ -79,7 +88,55 @@ app.use(helmet());
 app.use(compression());
 app.use(cors());
 app.use('/api/', apiLimiter);
-app.use(bodyParser.json({ limit: '20mb' }));
+app.use(bodyParser.json({ limit: '50mb' }));
+
+app.get('/api/templates', (req, res) => {
+  try {
+    const files = fs.existsSync(TEMPLATES_DIR) ? fs.readdirSync(TEMPLATES_DIR) : [];
+    res.json({ templates: files.filter(f => f.endsWith('.docx')) });
+  } catch (error) {
+    res.status(500).json({ error: error.message });
+  }
+});
+
+app.get('/api/template', (req, res) => {
+  const name = req.query.name || 'custom-template.docx';
+  const targetPath = path.join(TEMPLATES_DIR, path.basename(name));
+  if (fs.existsSync(targetPath)) {
+    res.download(targetPath, name);
+  } else {
+    res.status(404).json({ error: 'No template found' });
+  }
+});
+
+app.post('/api/template', async (req, res) => {
+  try {
+    if (req.body && req.body.base64) {
+      const buffer = Buffer.from(req.body.base64, 'base64');
+      const name = req.body.name ? path.basename(req.body.name) : 'custom-template.docx';
+      const targetPath = path.join(TEMPLATES_DIR, name);
+      fs.writeFileSync(targetPath, buffer);
+      return res.json({ success: true, message: 'Template guardado correctamente' });
+    } else {
+      return res.status(400).json({ error: 'Falta el archivo base64' });
+    }
+  } catch (error) {
+    res.status(500).json({ error: error.message });
+  }
+});
+
+app.delete('/api/template', (req, res) => {
+  try {
+    const name = req.query.name || 'custom-template.docx';
+    const targetPath = path.join(TEMPLATES_DIR, path.basename(name));
+    if (fs.existsSync(targetPath)) {
+      fs.unlinkSync(targetPath);
+    }
+    res.json({ success: true, message: 'Plantilla eliminada' });
+  } catch (error) {
+    res.status(500).json({ error: error.message });
+  }
+});
 
 app.get('/api/settings', async (req, res) => {
   try {
@@ -107,6 +164,8 @@ app.put('/api/settings', async (req, res) => {
     if (typeof req.body.userName === 'string') patch.userName = req.body.userName.trim().slice(0, 200);
     if (typeof req.body.userEmail === 'string') patch.userEmail = req.body.userEmail.trim().slice(0, 320);
     if (req.body.theme === 'light' || req.body.theme === 'dark') patch.theme = req.body.theme;
+    if (typeof req.body.useCustomDocxTemplate === 'boolean') patch.useCustomDocxTemplate = req.body.useCustomDocxTemplate;
+    if (typeof req.body.activeDocxTemplate === 'string') patch.activeDocxTemplate = req.body.activeDocxTemplate;
     if (Array.isArray(req.body.entornoPresets)) {
       patch.entornoPresets = req.body.entornoPresets
         .map(s => (typeof s === 'string' ? s.trim() : ''))

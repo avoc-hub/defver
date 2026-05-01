@@ -452,7 +452,7 @@ export default function Layout({ children }) {
 
               <div className="topbar-dropdown-anchor">
                 <div
-                  className="topbar-user"
+                  className={`topbar-user${Boolean(pendingConfiguration) ? ' topbar-user--unsaved' : ''}`}
                   onClick={() => {
                     setDropdownOpen(false);
                     setInfoMenuOpen(false);
@@ -575,8 +575,8 @@ export default function Layout({ children }) {
                     {showPendingConfigApply ? (
                       <Button
                         type="button"
-                        variant="outline"
-                        className="user-dropdown__action-btn"
+                        variant="primary"
+                        className="user-dropdown__action-btn user-dropdown__action-btn--apply"
                         disabled={configApplying}
                         onClick={applyPendingConfiguration}
                       >

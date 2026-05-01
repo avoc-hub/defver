@@ -1,6 +1,7 @@
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Plus, Trash2, FileStack, Search } from 'lucide-react';
+import api from '../api';
+import { Plus, Trash2, FileStack, Search, Info, Upload, FolderOpen } from 'lucide-react';
 import Button from '../components/Button';
 import Input from '../components/Input';
 import Modal from '../components/Modal';
@@ -24,7 +25,9 @@ function serializePresetBlock(s) {
     estadoPresets: normalizeEstadoPresets(s.estadoPresets),
     dispositivoPresets: s.dispositivoPresets || [],
     marcaPresets: s.marcaPresets || [],
-    modeloPresets: s.modeloPresets || []
+    modeloPresets: s.modeloPresets || [],
+    useCustomDocxTemplate: !!s.useCustomDocxTemplate,
+    activeDocxTemplate: s.activeDocxTemplate || ''
   });
 }
 
@@ -302,8 +305,14 @@ export default function Settings() {
   const [dispositivoInput, setDispositivoInput] = useState('');
   const [marcaInput, setMarcaInput] = useState('');
   const [modeloInput, setModeloInput] = useState('');
+  const [activeDocxTemplate, setActiveDocxTemplate] = useState('');
+  const [templateDropdownOpen, setTemplateDropdownOpen] = useState(false);
+  const [availableTemplates, setAvailableTemplates] = useState([]);
+  const [useCustomDocxTemplate, setUseCustomDocxTemplate] = useState(false);
+  const fileInputRef = useRef(null);
   const [saving, setSaving] = useState(false);
   const didHydrate = useRef(false);
+  const [infoModalOpen, setInfoModalOpen] = useState(false);
 
   const isDirty = useMemo(() => {
     if (!settings) return false;
@@ -314,10 +323,16 @@ export default function Settings() {
         dispositivoPresets,
         marcaPresets,
         modeloPresets,
-        estadoPresets
-      }) !== serializePresetBlock(settings)
+        estadoPresets,
+        useCustomDocxTemplate,
+        activeDocxTemplate
+      }) !== serializePresetBlock({
+        ...settings,
+        useCustomDocxTemplate: settings.useCustomDocxTemplate,
+        activeDocxTemplate: settings.activeDocxTemplate || ''
+      })
     );
-  }, [settings, entornoPresets, canalPresets, estadoPresets, dispositivoPresets, marcaPresets, modeloPresets]);
+  }, [settings, entornoPresets, canalPresets, estadoPresets, dispositivoPresets, marcaPresets, modeloPresets, useCustomDocxTemplate, activeDocxTemplate]);
 
   useEffect(() => {
     return () => {
@@ -335,6 +350,8 @@ export default function Settings() {
       setMarcaPresets(dedupeStrings(pendingConfiguration.marcaPresets));
       setModeloPresets(dedupeStrings(pendingConfiguration.modeloPresets));
       setEstadoPresets(dedupeEstados(pendingConfiguration.estadoPresets));
+      setUseCustomDocxTemplate(Boolean(pendingConfiguration.useCustomDocxTemplate));
+      setActiveDocxTemplate(pendingConfiguration.activeDocxTemplate || '');
     } else {
       setEntornoPresets(dedupeStrings(settings.entornoPresets));
       setCanalPresets(dedupeStrings(settings.canalPresets));
@@ -342,6 +359,8 @@ export default function Settings() {
       setMarcaPresets(dedupeStrings(settings.marcaPresets));
       setModeloPresets(dedupeStrings(settings.modeloPresets));
       setEstadoPresets(dedupeEstados(settings.estadoPresets));
+      setUseCustomDocxTemplate(Boolean(settings.useCustomDocxTemplate));
+      setActiveDocxTemplate(settings.activeDocxTemplate || '');
     }
   }, [settings, pendingConfiguration]);
 
@@ -354,7 +373,9 @@ export default function Settings() {
         estadoPresets,
         dispositivoPresets,
         marcaPresets,
-        modeloPresets
+        modeloPresets,
+        useCustomDocxTemplate,
+        activeDocxTemplate
       });
     } else {
       setPendingConfiguration(null);
@@ -368,6 +389,8 @@ export default function Settings() {
     marcaPresets,
     modeloPresets,
     estadoPresets,
+    useCustomDocxTemplate,
+    activeDocxTemplate,
     setPendingConfiguration
   ]);
 
@@ -423,7 +446,9 @@ export default function Settings() {
         estadoPresets,
         dispositivoPresets,
         marcaPresets,
-        modeloPresets
+        modeloPresets,
+        useCustomDocxTemplate,
+        activeDocxTemplate
       });
       setEntornoPresets(dedupeStrings(data.entornoPresets));
       setCanalPresets(dedupeStrings(data.canalPresets));
@@ -431,6 +456,8 @@ export default function Settings() {
       setDispositivoPresets(dedupeStrings(data.dispositivoPresets));
       setMarcaPresets(dedupeStrings(data.marcaPresets));
       setModeloPresets(dedupeStrings(data.modeloPresets));
+      setUseCustomDocxTemplate(Boolean(data.useCustomDocxTemplate));
+      setActiveDocxTemplate(data.activeDocxTemplate || '');
       showToast({ variant: 'success', message: 'Configuración guardada', duration: 3500 });
     } catch (err) {
       console.error(err);
@@ -441,6 +468,53 @@ export default function Settings() {
       showToast({ variant: 'error', message: String(msg), duration: 5000 });
     } finally {
       setSaving(false);
+    }
+  };
+
+  const handleTemplateUpload = async (e) => {
+    const file = e.target.files[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = async () => {
+      try {
+        const base64 = reader.result.split(',')[1];
+        await api.post('/template', { base64, name: file.name });
+        showToast({ variant: 'success', message: 'Plantilla DOCX subida correctamente', duration: 3500 });
+        setActiveDocxTemplate(file.name);
+        setUseCustomDocxTemplate(true);
+        if (templateDropdownOpen) loadTemplates();
+      } catch (err) {
+        showToast({ variant: 'error', message: 'Error al subir la plantilla', duration: 5000 });
+      }
+    };
+    reader.readAsDataURL(file);
+  };
+
+  const loadTemplates = async () => {
+    try {
+      const res = await api.get('/templates');
+      setAvailableTemplates(res.data.templates || []);
+    } catch (err) {
+      console.error(err);
+    }
+  };
+
+  const openTemplateModal = () => {
+    loadTemplates();
+    setTemplateDropdownOpen(true);
+  };
+
+  const handleDeleteTemplate = async (templateName) => {
+    try {
+      await api.delete(`/template?name=${encodeURIComponent(templateName)}`);
+      showToast({ variant: 'success', message: 'Plantilla DOCX eliminada', duration: 3500 });
+      if (activeDocxTemplate === templateName) {
+        setActiveDocxTemplate('');
+        setUseCustomDocxTemplate(false);
+      }
+      loadTemplates();
+    } catch (err) {
+      showToast({ variant: 'error', message: 'Error al eliminar', duration: 5000 });
     }
   };
 
@@ -457,10 +531,16 @@ export default function Settings() {
 
   return (
     <div className="page-stack">
-      <div className="page-header" style={{ gap: 'var(--s-4)', margin: 0 }}>
-        <div style={{ flex: 1, minWidth: 0 }} />
-        <div style={{ display: 'flex', alignItems: 'center', gap: 'var(--s-4)', flexWrap: 'wrap' }}>
-          <Button type="submit" form="settings-form" disabled={saving} style={{ height: 36 }}>
+      <div className="page-header" style={{ gap: 'var(--s-4)', margin: 0, minHeight: '64px', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+        <div style={{ flex: 1, minWidth: 0 }}>
+          {isDirty && (
+            <p style={{ margin: 0, fontSize: '13px', color: 'var(--accent-hover)', fontWeight: 600, animation: 'fadeIn 0.3s ease' }}>
+              Has realizado cambios en la configuración. Pulsa en guardar para que sean permanentes.
+            </p>
+          )}
+        </div>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 'var(--s-4)', flexWrap: 'nowrap' }}>
+          <Button type="submit" form="settings-form" disabled={saving || !isDirty} style={{ height: 36, opacity: isDirty ? 1 : 0.6 }}>
             {saving ? 'Guardando…' : 'Guardar configuración'}
           </Button>
         </div>
@@ -469,10 +549,10 @@ export default function Settings() {
       <div className="content-section content-section--settings">
         <div className="settings-usecase-wrap">
           <form id="settings-form" className="settings-usecase-layout__form" onSubmit={handleSave}>
-            <div className="usecase-form-columns">
-              <div className="settings-panel">
+            <div className="usecase-form-columns" style={{ flex: '0 0 auto', minHeight: 'auto' }}>
+              <div className="settings-panel" style={{ flex: 1 }}>
                 <div className="settings-panel__head">Entorno y canal</div>
-                <div className="settings-panel__body app-scrollbar">
+                <div className="settings-panel__body app-scrollbar" style={{ maxHeight: '320px' }}>
                   <PresetGroup
                     title="Entorno (requerido)"
                     inputValue={entornoInput}
@@ -515,9 +595,9 @@ export default function Settings() {
                 </div>
               </div>
 
-              <div className="settings-panel">
+              <div className="settings-panel" style={{ flex: 1 }}>
                 <div className="settings-panel__head">Dispositivo</div>
-                <div className="settings-panel__body app-scrollbar">
+                <div className="settings-panel__body app-scrollbar" style={{ maxHeight: '320px' }}>
                   <PresetGroup
                     title="Dispositivo (opcional)"
                     inputValue={dispositivoInput}
@@ -558,23 +638,204 @@ export default function Settings() {
               </div>
             </div>
 
-            <div className="settings-panel settings-panel--templates-link">
-              <div className="settings-panel__body app-scrollbar settings-panel--templates-link__inner">
-                <div className="settings-panel--templates-link__text">
-                  <span className="settings-panel--templates-link__label">Plantillas de pasos</span>
-                  <p className="settings-preset__hint" style={{ margin: 0 }}>
-                    Listas numeradas que se convierten en pasos al aplicarlas al crear o editar un caso.
+            <div className="usecase-form-columns" style={{ flex: '0 0 auto', minHeight: 'auto', marginTop: '8px' }}>
+              <div className="settings-panel" style={{ flex: 1 }}>
+                <div className="settings-panel__head" style={{ display: 'flex', alignItems: 'center', height: '46px', boxSizing: 'border-box' }}>Plantillas de pasos</div>
+                <div className="settings-panel__body" style={{ padding: 'var(--s-4) var(--s-5)', minHeight: '64px', display: 'flex', flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: '1rem' }}>
+                  <p className="settings-preset__hint" style={{ margin: 0, display: 'flex', alignItems: 'center', height: '36px' }}>
+                    Configura listas de pasos predefinidas.
                   </p>
+                  <Link to="/configuracion/plantillas" className="settings-panel--templates-link__cta" style={{ width: 'max-content', marginLeft: 'auto' }}>
+                    <FileStack size={18} strokeWidth={2} />
+                    Gestionar plantillas
+                  </Link>
                 </div>
-                <Link to="/configuracion/plantillas" className="settings-panel--templates-link__cta">
-                  <FileStack size={18} strokeWidth={2} />
-                  Crear y editar plantillas
-                </Link>
+              </div>
+
+              <div className="settings-panel" style={{ flex: 1 }}>
+                <div className="settings-panel__head" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', height: '46px', boxSizing: 'border-box' }}>
+                  <span>Importar plantilla Word</span>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
+                    <button 
+                      type="button" 
+                      role="switch" 
+                      aria-checked={useCustomDocxTemplate} 
+                      onClick={() => setUseCustomDocxTemplate(!useCustomDocxTemplate)}
+                      className={`user-dropdown__switch ${useCustomDocxTemplate ? 'user-dropdown__switch--on' : ''}`}
+                      aria-labelledby="template-toggle-label"
+                      style={{ transform: 'scale(0.85)', margin: 0 }}
+                      disabled={!activeDocxTemplate}
+                    >
+                      <span className="user-dropdown__switch-knob" aria-hidden="true"></span>
+                    </button>
+                    <span id="template-toggle-label" className={labelClass} style={{ margin: 0, cursor: 'pointer', userSelect: 'none', opacity: !activeDocxTemplate ? 0.5 : 1 }} onClick={() => activeDocxTemplate && setUseCustomDocxTemplate(!useCustomDocxTemplate)}>
+                      USAR DOCX
+                    </span>
+                  </div>
+                </div>
+                <div className="settings-panel__body" style={{ padding: 'var(--s-4) var(--s-5)', minHeight: '64px', display: 'flex', flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: '1rem' }}>
+                  <p className="settings-preset__hint" style={{ margin: 0, display: 'flex', alignItems: 'center', height: '36px' }}>
+                    Sube y gestiona tus plantillas de exportación .docx.
+                  </p>
+                  <div style={{ display: 'flex', gap: '0.4rem', alignItems: 'center', marginLeft: 'auto', flexWrap: 'nowrap', minWidth: 0 }}>
+                    {activeDocxTemplate && (
+                      <div 
+                        title={activeDocxTemplate}
+                        style={{ 
+                          height: '36px', 
+                          padding: '0 10px', 
+                          display: 'flex', 
+                          alignItems: 'center', 
+                          background: 'var(--bg-hover)', 
+                          border: '1px solid var(--border)', 
+                          borderRadius: 'var(--radius-xs)', 
+                          fontSize: '11px', 
+                          color: 'var(--accent-hover)', 
+                          fontWeight: 700,
+                          maxWidth: '130px', 
+                          cursor: 'default', 
+                          userSelect: 'none',
+                          whiteSpace: 'nowrap',
+                          minWidth: 0
+                        }}
+                      >
+                        <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                          {activeDocxTemplate}
+                        </span>
+                      </div>
+                    )}
+                    <input type="file" accept=".docx" ref={fileInputRef} onChange={handleTemplateUpload} style={{ display: 'none' }} />
+                    <Button 
+                      type="button" 
+                      variant="outline" 
+                      onClick={() => fileInputRef.current?.click()} 
+                      className="settings-panel--templates-link__cta"
+                      style={{ height: '36px', padding: '0 10px', fontSize: '11px', textTransform: 'uppercase', minWidth: 'max-content' }}
+                    >
+                      <Upload size={14} strokeWidth={2.5} />
+                      Subir
+                    </Button>
+                    <Button 
+                      type="button" 
+                      variant="outline" 
+                      onClick={openTemplateModal} 
+                      className="settings-panel--templates-link__cta"
+                      style={{ height: '36px', padding: '0 10px', fontSize: '11px', textTransform: 'uppercase', minWidth: 'max-content' }}
+                    >
+                      <FolderOpen size={14} strokeWidth={2.5} />
+                      Ver
+                    </Button>
+                    <button
+                      type="button"
+                      className="settings-panel--templates-link__cta"
+                      onClick={() => setInfoModalOpen(true)}
+                      style={{ width: '36px', minWidth: '36px', padding: 0, height: '36px', minHeight: '36px', justifyContent: 'center' }}
+                      title="Ayuda de formato"
+                    >
+                      <Info size={16} strokeWidth={2.5} />
+                    </button>
+                  </div>
+                </div>
               </div>
             </div>
           </form>
         </div>
       </div>
+
+      <Modal isOpen={templateDropdownOpen} onClose={() => setTemplateDropdownOpen(false)} title="Plantillas Word guardadas" contentClassName="modal-content--wide">
+        <div style={{ padding: '0 4px 12px 4px' }}>
+          <p className="settings-preset__hint" style={{ margin: 0 }}>
+            Listado de plantillas .docx alojadas en el servidor. Selecciona la que desees utilizar como base para tus informes exportados.
+          </p>
+        </div>
+        <ul className="preset-manage-modal__list app-scrollbar" role="listbox" style={{ maxHeight: '330px' }}>
+          {availableTemplates.length === 0 ? (
+            <li className="preset-manage-modal__empty" style={{ margin: 'auto', padding: '2rem 1rem', textAlign: 'center' }}>
+              No hay plantillas guardadas. Sube una para empezar.
+            </li>
+          ) : (
+            availableTemplates.map(name => {
+              const isActive = activeDocxTemplate === name;
+              return (
+                <li key={name} className="settings-page__tag" style={{ justifyContent: 'space-between', padding: '8px 12px' }}>
+                  <span style={{ fontWeight: isActive ? 700 : 400, color: isActive ? 'var(--accent-hover)' : 'inherit', fontSize: '13px' }}>
+                    {name}
+                  </span>
+                  <div style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
+                    <Button 
+                      type="button" 
+                      variant={isActive ? "primary" : "outline"} 
+                      style={{ height: '30px', width: '105px', fontSize: '11px', opacity: isActive ? 1 : 0.8 }} 
+                      disabled={isActive}
+                      onClick={() => {
+                        setActiveDocxTemplate(name);
+                        setTemplateDropdownOpen(false);
+                      }}
+                    >
+                      {isActive ? 'Seleccionada' : 'Seleccionar'}
+                    </Button>
+                    <button 
+                      type="button" 
+                      className="settings-page__tag-remove" 
+                      onClick={() => handleDeleteTemplate(name)} 
+                      aria-label={`Eliminar ${name}`}
+                      style={{ width: '28px', height: '28px', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 0 }}
+                    >
+                      <Trash2 size={14} />
+                    </button>
+                  </div>
+                </li>
+              );
+            })
+          )}
+        </ul>
+      </Modal>
+
+      <Modal isOpen={infoModalOpen} onClose={() => setInfoModalOpen(false)} title="Formato de plantilla Word (.docx)" contentClassName="modal-content--wide">
+        <div style={{ padding: '0 4px' }}>
+          <p className="settings-preset__hint" style={{ marginBottom: '1.25rem', color: 'var(--text-main)', fontSize: '14px', lineHeight: 1.6 }}>
+            Puedes usar las siguientes etiquetas en tu documento Word. Se recomienda usar fuentes estándar como <strong>Arial</strong> o <strong>Calibri</strong> para asegurar la compatibilidad.
+          </p>
+          
+          <h4 className={labelClass} style={{ marginBottom: '12px' }}>Variables generales</h4>
+          <ul style={{ listStyle: 'none', padding: 0, marginBottom: '2rem', display: 'flex', flexDirection: 'column', gap: '10px' }}>
+            {[
+              ['{titulo}', 'Título o nombre del caso/proyecto'],
+              ['{caseId}', 'ID identificador del caso'],
+              ['{entorno}', 'Entorno de ejecución'],
+              ['{canal}', 'Canal de prueba'],
+              ['{estado}', 'Estado funcional'],
+              ['{dispositivo}', 'Detalle del dispositivo'],
+              ['{testData}', 'Datos de prueba / Notas']
+            ].map(([tag, desc]) => (
+              <li key={tag} style={{ fontSize: '13px', display: 'flex', gap: '12px', alignItems: 'center' }}>
+                <code style={{ background: 'var(--bg-hover)', padding: '4px 8px', borderRadius: '4px', fontWeight: 700, color: 'var(--accent-hover)', minWidth: '100px', textAlign: 'center' }}>{tag}</code>
+                <span style={{ color: 'var(--text-subtle)' }}>{desc}</span>
+              </li>
+            ))}
+          </ul>
+ 
+          <h4 className={labelClass} style={{ marginBottom: '12px' }}>Pasos del caso (Bucle anidado)</h4>
+          <p className="settings-preset__hint" style={{ marginBottom: '15px', lineHeight: 1.5 }}>
+            Para listar los pasos y sus <strong>múltiples imágenes</strong>, utiliza bucles anidados. Cada paso tiene una lista de imágenes:
+          </p>
+          
+          <div style={{ background: 'var(--bg-hover)', padding: '16px', border: '1px solid var(--border)', borderRadius: 'var(--radius-xs)', fontFamily: 'monospace', fontSize: '12px', color: 'var(--text-main)', lineHeight: 1.8, marginBottom: '0.5rem' }}>
+            <div style={{ color: 'var(--accent-hover)', fontWeight: 700 }}>{'{#pasos}'}</div>
+            <div style={{ paddingLeft: '1.5rem', fontWeight: 600 }}>Paso {'{idx}: {titulo_paso}'}</div>
+            <div style={{ paddingLeft: '1.5rem', color: 'var(--accent-hover)' }}>{'{#imagenes}'}</div>
+            <div style={{ paddingLeft: '3rem', background: 'var(--bg-card)', border: '1px dashed var(--border)', margin: '4px 0', display: 'inline-block', padding: '2px 8px' }}>
+              <strong>{'%imagen'}</strong>
+            </div>
+            <div style={{ paddingLeft: '1.5rem', color: 'var(--accent-hover)' }}>{'{/imagenes}'}</div>
+            <div style={{ color: 'var(--accent-hover)', fontWeight: 700 }}>{'{/pasos}'}</div>
+          </div>
+          
+          <p className="settings-preset__hint" style={{ marginTop: '12px', fontSize: '11px', color: 'var(--text-subtle)' }}>
+            * Usa <strong>{'%imagen'}</strong> (con el símbolo por ciento) para que el sistema inyecte la captura de pantalla directamente en ese lugar.
+          </p>
+        </div>
+      </Modal>
     </div>
   );
 }
